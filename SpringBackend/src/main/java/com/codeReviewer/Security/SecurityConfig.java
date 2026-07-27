@@ -33,9 +33,11 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             // Configure authorization
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/", "/login/**", "/oauth2/**", "/error").permitAll()
+                .requestMatchers("/", "/login/**", "/oauth2/**", "/error", "/h2-console/**", "/api/test/**").permitAll()
                 .anyRequest().authenticated()
             )
+            // Allow frames for H2 Console
+            .headers(headers -> headers.frameOptions(frame -> frame.disable()))
             // Configure OAuth2 login
             .oauth2Login(oauth2 -> oauth2
                 .successHandler(successHandler)

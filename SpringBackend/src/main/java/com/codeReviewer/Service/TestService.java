@@ -5,10 +5,18 @@ import com.codeReviewer.Entity.TestEntity;
 import com.codeReviewer.Repository.TestRepository;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class TestService {
@@ -74,6 +82,65 @@ public class TestService {
             testRepository.save(savedEntity);
             return fallbackResponse;
         }
+    }
+
+    /**
+     * Handles uploaded files (PDF, Screenshot, or Code file):
+     * 1. Packages the file as multipart/form-data using ByteArrayResource.
+     * 2. Sends it to Python FastAPI (/api/ingest-file) for extraction, RAG indexing, and LLM review.
+     * 3. Persists the review result in the database under the user's email for History/Dashboard.
+     */
+    public String processAndSaveFile(MultipartFile file, String userEmail) {
+        String providedId = "UPLOAD_" + System.currentTimeMillis();
+        String fileName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "uploaded_file";
+        try {
+            RestTemplate restTemplate = new RestTemplate();
+            String pythonUploadUrl = "http://localhost:8000/api/ingest-file";
+
+            // Set Content-Type to multipart/form-data so FastAPI's UploadFile can parse it
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+
+            // Wrap file bytes with original filename so Python knows if it's .pdf, .png, .java, etc.
+            ByteArrayResource fileResource = new ByteArrayResource(file.getBytes()) {
+                @Override
+                public String getFilename() {
+                    return fileName;
+                }
+            };
+
+            MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+            body.add("file", fileResource);
+            body.add("providedId", providedId);
+
+            // Call Python AI & RAG backend
+            HttpEntity<MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
+            String response = restTemplate.postForObject(pythonUploadUrl, requestEntity, String.class);
+
+            // Save review metadata and JSON output to H2/PostgreSQL for History tracking
+            TestEntity entity = new TestEntity();
+            entity.setProvidedId(providedId);
+            entity.setUserEmail(userEmail);
+            entity.setAdditionalInformation("fileName: " + fileName);
+            entity.setCode("[Uploaded file: " + fileName + "]");
+            entity.setProcessedText("[Uploaded file: " + fileName + "]");
+            entity.setAnalysisResult(response);
+            testRepository.save(entity);
+
+            return response;
+        } catch (Exception e) {
+            throw new RuntimeException("File RAG analysis failed: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Forwards follow-up Q&A requests (question + current code + detected issues)
+     * to the Python RAG Q&A endpoint (/api/query).
+     */
+    public String queryRag(Map<String, Object> queryPayload) {
+        RestTemplate restTemplate = new RestTemplate();
+        String pythonQueryUrl = "http://localhost:8000/api/query";
+        return restTemplate.postForObject(pythonQueryUrl, queryPayload, String.class);
     }
 
     private static @NonNull TestEntity getTestEntity(PayloadRequestDTO dto) {

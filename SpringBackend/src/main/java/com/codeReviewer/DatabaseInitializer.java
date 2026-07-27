@@ -4,49 +4,50 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.DatabaseMetaData;
+
 @Component
 public class DatabaseInitializer implements CommandLineRunner {
 
     private final JdbcTemplate jdbcTemplate;
+    private final DataSource dataSource;
 
-    public DatabaseInitializer(JdbcTemplate jdbcTemplate) {
+    public DatabaseInitializer(JdbcTemplate jdbcTemplate, DataSource dataSource) {
         this.jdbcTemplate = jdbcTemplate;
+        this.dataSource = dataSource;
     }
 
     @Override
     public void run(String... args) {
-        System.out.println("Verifying and migrating database column schemas...");
+        System.out.println("Verifying database schema initialization...");
         
-        // Migrate 'code' column
-        try {
-            jdbcTemplate.execute("ALTER TABLE test_entity ALTER COLUMN code TYPE TEXT");
-            System.out.println("Migrated column 'code' to TEXT");
-        } catch (Exception e) {
-            System.out.println("Column 'code' migration note: " + e.getMessage());
-        }
+        try (Connection connection = dataSource.getConnection()) {
+            DatabaseMetaData metaData = connection.getMetaData();
+            String dbProductName = metaData.getDatabaseProductName().toLowerCase();
+            System.out.println("Connected Database Engine: " + dbProductName);
 
-        // Migrate 'processed_text' column
-        try {
-            jdbcTemplate.execute("ALTER TABLE test_entity ALTER COLUMN processed_text TYPE TEXT");
-            System.out.println("Migrated column 'processed_text' to TEXT");
+            // If running on PostgreSQL, ensure TEXT column types
+            if (dbProductName.contains("postgres")) {
+                migratePostgresColumn("code");
+                migratePostgresColumn("processed_text");
+                migratePostgresColumn("analysis_result");
+                migratePostgresColumn("additional_information");
+            } else {
+                System.out.println("Using " + dbProductName + " - schema handled automatically by Hibernate.");
+            }
         } catch (Exception e) {
-            System.out.println("Column 'processed_text' migration note: " + e.getMessage());
+            System.out.println("Database initialization notice: " + e.getMessage());
         }
+    }
 
-        // Migrate 'analysis_result' column
+    private void migratePostgresColumn(String columnName) {
         try {
-            jdbcTemplate.execute("ALTER TABLE test_entity ALTER COLUMN analysis_result TYPE TEXT");
-            System.out.println("Migrated column 'analysis_result' to TEXT");
+            jdbcTemplate.execute("ALTER TABLE test_entity ALTER COLUMN " + columnName + " TYPE TEXT");
+            System.out.println("Migrated column '" + columnName + "' to TEXT");
         } catch (Exception e) {
-            System.out.println("Column 'analysis_result' migration note: " + e.getMessage());
-        }
-
-        // Migrate 'additional_information' column
-        try {
-            jdbcTemplate.execute("ALTER TABLE test_entity ALTER COLUMN additional_information TYPE TEXT");
-            System.out.println("Migrated column 'additional_information' to TEXT");
-        } catch (Exception e) {
-            System.out.println("Column 'additional_information' migration note: " + e.getMessage());
+            System.out.println("Column '" + columnName + "' migration note: " + e.getMessage());
         }
     }
 }

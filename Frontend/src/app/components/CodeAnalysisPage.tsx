@@ -22,8 +22,16 @@ import {
   ShieldAlert,
   AlertTriangle,
   RotateCcw,
+  Database,
+  MessageSquare,
+  Send,
+  Image as ImageIcon,
+  X,
+  Copy,
+  Check,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
+import { Input } from "./ui/input";
 
 interface AIAgent {
   id: string;
@@ -44,6 +52,13 @@ interface Issue {
   newCode: string;
 }
 
+interface RagSource {
+  content: string;
+  source: string;
+  sourceType: string;
+  score: number;
+}
+
 interface AnalysisResult {
   code: string;
   highlights: { line: number; severity: "critical" | "warning" | "info" }[];
@@ -54,6 +69,10 @@ interface AnalysisResult {
     quality: number;
     improvements: number;
   };
+  ragSources?: RagSource[];
+  backend?: string;
+  fileName?: string;
+  sourceType?: string;
 }
 
 export default function CodeAnalysisPage() {
@@ -62,9 +81,15 @@ export default function CodeAnalysisPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState("");
   const [fileName, setFileName] = useState("");
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [dragActive, setDragActive] = useState(false);
+  const [ragQuestion, setRagQuestion] = useState("");
+  const [ragAnswer, setRagAnswer] = useState<string | null>(null);
+  const [isQuerying, setIsQuerying] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
     if (location.state && location.state.result) {
@@ -142,33 +167,70 @@ export default function CodeAnalysisPage() {
 
   const handleFile = (file: File) => {
     setFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const text = e.target?.result as string;
-      setCode(text);
-    };
-    reader.readAsText(file);
+    const ext = file.name.split(".").pop()?.toLowerCase() || "";
+    const isPdf = ext === "pdf" || file.type === "application/pdf";
+    const isImage = ["png", "jpg", "jpeg", "webp", "bmp"].includes(ext) || file.type.startsWith("image/");
+
+    if (isPdf || isImage) {
+      setUploadedFile(file);
+      if (isImage) {
+        setPreviewUrl(URL.createObjectURL(file));
+      } else {
+        setPreviewUrl(null);
+      }
+    } else {
+      setUploadedFile(null);
+      setPreviewUrl(null);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const text = e.target?.result as string;
+        setCode(text);
+      };
+      reader.readAsText(file);
+    }
+  };
+
+  const clearUploadedFile = () => {
+    setUploadedFile(null);
+    setPreviewUrl(null);
+    setFileName("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
   };
 
   const analyzeCode = async () => {
     setIsAnalyzing(true);
+    setRagAnswer(null);
 
     try {
-      const enabledAgents = agents.filter(a => a.enabled).map(a => a.name);
-      const payload = {
-        id: "ANALYSIS_" + Date.now(),
-        code: code,
-        AdditionalInformation: `fileName: ${fileName || "pasted_code.txt"}; agents: ${enabledAgents.join(", ")}`
-      };
+      let response: Response;
 
-      const response = await fetch("http://localhost:8080/api/test/save", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        credentials: "include",
-        body: JSON.stringify(payload)
-      });
+      if (uploadedFile) {
+        const formData = new FormData();
+        formData.append("file", uploadedFile);
+        response = await fetch("http://localhost:8080/api/test/upload", {
+          method: "POST",
+          credentials: "include",
+          body: formData,
+        });
+      } else {
+        const enabledAgents = agents.filter(a => a.enabled).map(a => a.name);
+        const payload = {
+          id: "ANALYSIS_" + Date.now(),
+          code: code,
+          AdditionalInformation: `fileName: ${fileName || "pasted_code.txt"}; agents: ${enabledAgents.join(", ")}`
+        };
+
+        response = await fetch("http://localhost:8080/api/test/save", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          credentials: "include",
+          body: JSON.stringify(payload)
+        });
+      }
 
       if (response.status === 401) {
         navigate("/");
@@ -206,6 +268,41 @@ export default function CodeAnalysisPage() {
     setResult(null);
     setCode("");
     setFileName("");
+    setUploadedFile(null);
+    setPreviewUrl(null);
+    setRagQuestion("");
+    setRagAnswer(null);
+  };
+
+  const askRagQuestion = async () => {
+    if (!ragQuestion.trim()) return;
+    setIsQuerying(true);
+    try {
+      const resp = await fetch("http://localhost:8080/api/test/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          question: ragQuestion,
+          top_k: 3,
+          code: result?.code || code,
+          issues: result?.issues || [],
+        }),
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      setRagAnswer(data.answer || "No answer returned.");
+    } catch (err: any) {
+      setRagAnswer("Error querying RAG engine: " + err.message);
+    } finally {
+      setIsQuerying(false);
+    }
+  };
+
+  const copyFix = (id: string, text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 1800);
   };
 
   const getSeverityColor = (severity: "critical" | "warning" | "info") => {
@@ -255,15 +352,82 @@ export default function CodeAnalysisPage() {
                   Upload a file or paste your code for analysis
                 </CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
+                {/* Drag & Drop Upload Zone for Code, PDF, or Screenshot */}
+                <div
+                  onDragEnter={handleDrag}
+                  onDragLeave={handleDrag}
+                  onDragOver={handleDrag}
+                  onDrop={handleDrop}
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-colors ${
+                    dragActive
+                      ? "border-green-500 bg-green-50 dark:bg-green-900/20"
+                      : "border-green-200 dark:border-gray-600 hover:border-green-400 bg-gray-50/50 dark:bg-gray-800/50"
+                  }`}
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".java,.py,.js,.ts,.tsx,.jsx,.cpp,.c,.go,.txt,.pdf,.png,.jpg,.jpeg,.webp"
+                    onChange={handleFileInput}
+                    className="hidden"
+                  />
+                  <div className="flex flex-col items-center gap-1.5">
+                    <Upload className="w-6 h-6 text-green-600" />
+                    <p className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                      Drop a <span className="text-green-600">Code File</span>,{" "}
+                      <span className="text-green-600">PDF</span>, or{" "}
+                      <span className="text-green-600">Screenshot</span> here, or click to browse
+                    </p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      Supports .java, .py, .js, .ts, .pdf, .png, .jpg
+                    </p>
+                  </div>
+                </div>
+
+                {uploadedFile && (
+                  <div className="flex items-center justify-between p-3 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700">
+                    <div className="flex items-center gap-3">
+                      {previewUrl ? (
+                        <img
+                          src={previewUrl}
+                          alt="Screenshot preview"
+                          className="w-12 h-12 object-cover rounded border border-green-300"
+                        />
+                      ) : (
+                        <FileText className="w-8 h-8 text-green-600" />
+                      )}
+                      <div>
+                        <p className="text-sm font-medium text-gray-800 dark:text-white">
+                          {uploadedFile.name}
+                        </p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          {(uploadedFile.size / 1024).toFixed(1)} KB • Ready for Multimodal RAG Extraction
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        clearUploadedFile();
+                      }}
+                    >
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+                )}
+
                 <Textarea
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
-                  placeholder="// Paste your code here...
+                  placeholder="// Or paste your code here...
 function example() {
   // Your code will be analyzed by AI agents
 }"
-                  className="font-mono text-sm min-h-[420px] bg-gray-50 dark:bg-gray-800 border-green-200 dark:border-gray-600 text-gray-800 dark:text-gray-200 placeholder:text-gray-500 dark:placeholder:text-gray-500 focus-visible:ring-green-500"
+                  className="font-mono text-sm min-h-[340px] bg-gray-50 dark:bg-gray-800 border-green-200 dark:border-gray-600 text-gray-800 dark:text-gray-200 placeholder:text-gray-500 dark:placeholder:text-gray-500 focus-visible:ring-green-500"
                 />
               </CardContent>
             </Card>
@@ -327,7 +491,7 @@ function example() {
 
                 <Button
                   onClick={analyzeCode}
-                  disabled={!code || isAnalyzing || !agents.some((a) => a.enabled)}
+                  disabled={(!code && !uploadedFile) || isAnalyzing || !agents.some((a) => a.enabled)}
                   className="w-full h-14 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white shadow-lg"
                   size="lg"
                 >
@@ -363,11 +527,24 @@ function example() {
         {/* Action Buttons */}
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h2 className="text-2xl font-bold text-gray-800 dark:text-white">
-              Analysis Results
-            </h2>
+            <div className="flex items-center gap-3">
+              <h2 className="text-2xl font-bold text-gray-800 dark:text-white">
+                Analysis Results
+              </h2>
+              {result.backend && (
+                <Badge variant="outline" className="border-green-500 text-green-600 dark:text-green-400">
+                  {result.backend}
+                </Badge>
+              )}
+              {result.ragSources && result.ragSources.length > 0 && (
+                <Badge className="bg-emerald-600 text-white">
+                  <Database className="w-3 h-3 mr-1" />
+                  {result.ragSources.length} RAG Sources
+                </Badge>
+              )}
+            </div>
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              {fileName || "Code Analysis"} - Completed
+              {result.fileName || fileName || "Code Analysis"} - Completed
             </p>
           </div>
           <div className="flex gap-3">
@@ -542,9 +719,27 @@ function example() {
                         </div>
 
                         <div className="space-y-2">
-                          <Label className="text-xs text-gray-500 dark:text-gray-400">
-                            After (Suggested):
-                          </Label>
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs text-gray-500 dark:text-gray-400">
+                              After (Suggested):
+                            </Label>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 px-2 text-xs text-green-700 dark:text-green-300"
+                              onClick={() => copyFix(issue.id, issue.newCode)}
+                            >
+                              {copiedId === issue.id ? (
+                                <>
+                                  <Check className="w-3 h-3 mr-1" /> Copied
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3 h-3 mr-1" /> Copy Fix
+                                </>
+                              )}
+                            </Button>
+                          </div>
                           <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded p-3">
                             <pre className="text-xs text-green-700 dark:text-green-300 font-mono overflow-x-auto">
                               {issue.newCode}
@@ -556,6 +751,90 @@ function example() {
                   ))}
                 </Accordion>
               </ScrollArea>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* RAG Context & Interactive Q&A Section */}
+        <div className="grid lg:grid-cols-2 gap-6 mt-6">
+          {/* Retrieved RAG Sources */}
+          <Card className="border-green-100 dark:border-gray-700">
+            <CardHeader>
+              <CardTitle className="text-gray-800 dark:text-white flex items-center gap-2 text-lg">
+                <Database className="w-5 h-5 text-emerald-600" />
+                RAG Context Retrieved ({result.ragSources?.length || 0})
+              </CardTitle>
+              <CardDescription className="dark:text-gray-400">
+                Vector-matched security rules &amp; code snippets injected into the AI prompt
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {result.ragSources && result.ragSources.length > 0 ? (
+                <div className="space-y-3">
+                  {result.ragSources.map((src, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-lg border border-emerald-100 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20"
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                          {src.source}
+                        </span>
+                        <Badge variant="secondary" className="text-[10px]">
+                          {src.sourceType} • score {src.score}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-gray-600 dark:text-gray-300 font-mono whitespace-pre-wrap">
+                        {src.content}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  No external RAG sources were attached to this review.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Ask AI (RAG Q&A) */}
+          <Card className="border-green-100 dark:border-gray-700">
+            <CardHeader>
+              <CardTitle className="text-gray-800 dark:text-white flex items-center gap-2 text-lg">
+                <MessageSquare className="w-5 h-5 text-green-600" />
+                Ask AI About Indexed Code &amp; Docs
+              </CardTitle>
+              <CardDescription className="dark:text-gray-400">
+                Query your local vector store + NVIDIA NIM for follow-up explanations
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex gap-2">
+                <Input
+                  value={ragQuestion}
+                  onChange={(e) => setRagQuestion(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && askRagQuestion()}
+                  placeholder="e.g., How do I fix the SQL injection vulnerability?"
+                  className="bg-gray-50 dark:bg-gray-800"
+                />
+                <Button
+                  onClick={askRagQuestion}
+                  disabled={isQuerying || !ragQuestion.trim()}
+                  className="bg-green-600 hover:bg-green-700 text-white"
+                >
+                  {isQuerying ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4" />
+                  )}
+                </Button>
+              </div>
+              {ragAnswer && (
+                <div className="p-4 rounded-lg bg-gray-50 dark:bg-gray-800 border border-green-100 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-200 whitespace-pre-wrap max-h-[260px] overflow-y-auto">
+                  {ragAnswer}
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
