@@ -1,16 +1,32 @@
+<!-- Animated Hero Banner -->
+<div align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:10b981,50:059669,100:047857&height=200&section=header&text=AI%20Code%20Reviewer&fontSize=46&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Multimodal%20RAG%20%E2%80%A2%20Multi-Agent%20Bug%20Detection%20%E2%80%A2%20NVIDIA%20NIM&descAlignY=60&descSize=16" width="100%" />
+</div>
+
+<!-- Animated Typing Tagline -->
+<div align="center">
+  <a href="https://github.com/Musharraf2/AI-Powered-Code-Review-and-Bug-Detection-System">
+    <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=20&duration=3000&pause=1000&color=10B981&center=true&vCenter=true&width=720&lines=Multimodal+RAG%3A+Code+Files+%2B+PDFs+%2B+Screenshots;3-Tier+AI%3A+NVIDIA+NIM+%E2%86%92+Ollama+%E2%86%92+Static+Analyzer;Local+512-dim+Vector+Store+%2B+OWASP+Knowledge+Base;Spring+Boot+4+%2B+FastAPI+%2B+React+%2B+TypeScript" alt="Typing SVG" />
+  </a>
+</div>
+
+<br/>
+
+<!-- Repo & Tech Badges -->
 <div align="center">
 
-# AI-Powered Code Review & Bug Detection System
+[![GitHub Repo](https://img.shields.io/badge/GitHub-Musharraf2-181717?style=for-the-badge&logo=github)](https://github.com/Musharraf2/AI-Powered-Code-Review-and-Bug-Detection-System)
+[![GitHub stars](https://img.shields.io/github/stars/Musharraf2/AI-Powered-Code-Review-and-Bug-Detection-System?style=for-the-badge&color=10b981)](https://github.com/Musharraf2/AI-Powered-Code-Review-and-Bug-Detection-System/stargazers)
+[![GitHub last commit](https://img.shields.io/github/last-commit/Musharraf2/AI-Powered-Code-Review-and-Bug-Detection-System?style=for-the-badge&color=059669)](https://github.com/Musharraf2/AI-Powered-Code-Review-and-Bug-Detection-System/commits/main)
 
-**Multimodal RAG • Multi-Agent Static & LLM Analysis • Hybrid Local-Vector + Cloud-GPU Architecture**
+<br/>
 
-[![Java](https://img.shields.io/badge/Java-17%2B-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](https://openjdk.org/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.x-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
-[![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![React](https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![NVIDIA NIM](https://img.shields.io/badge/NVIDIA%20NIM-Nemotron-76B900?style=for-the-badge&logo=nvidia&logoColor=white)](https://build.nvidia.com/)
+<!-- Visual Tech Stack Icons -->
+<a href="https://skillicons.dev">
+  <img src="https://skillicons.dev/icons?i=java,spring,python,fastapi,react,ts,vite,tailwind,postgres&perline=9" />
+</a>
+
+<br/><br/>
 
 [Features](#-key-features) • [Architecture](#-system-architecture) • [API](#-api-overview) • [Project Structure](#-project-structure) • [Quick Start](#-quick-start)
 
@@ -26,14 +42,44 @@ An end-to-end, full-stack developer assistant that combines **Multimodal Retriev
 
 ## Key Features
 
-| Feature | What It Does |
-| :--- | :--- |
-| **Multimodal Ingestion** | Accepts pasted code, source files (`.java`, `.py`, `.js`, `.ts`, etc.), **PDFs** (`pypdf`), and **screenshots** (NVIDIA NIM Vision OCR). |
-| **Hybrid Local RAG** | Uses a zero-dependency **512-dim NumPy cosine-similarity vector store** pre-seeded with **OWASP Top-10 & Clean Code** rules, indexing every upload in `<1ms`. |
-| **3-Tier Resilient AI** | **Primary:** NVIDIA NIM (`nemotron-3.5-bolt-e4b`) $\rightarrow$ **Fallback 1:** Local Ollama (`qwen2.5-coder:7b`) $\rightarrow$ **Fallback 2:** Built-in Static Rule Analyzer. |
-| **RAG Transparency** | Displays the exact retrieved rules/snippets and cosine similarity scores alongside every code review. |
-| **Context-Aware Q&A** | Ask follow-up questions (*"How do I fix this?"*) grounded in the **current code**, **detected issues**, and **vector store context**. |
-| **Secure Gateway & DB** | Spring Boot 4 + Google OAuth2 (env-var configured) with per-user history isolation on **H2** (instant local) or **PostgreSQL** (production). |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Multimodal Ingestion</h3>
+      <ul>
+        <li><b>Code Files &amp; Snippets:</b> <code>.java</code>, <code>.py</code>, <code>.js</code>, <code>.ts</code>, <code>.cpp</code>, <code>.go</code></li>
+        <li><b>PDF Documents:</b> Page-by-page extraction via <code>pypdf</code></li>
+        <li><b>IDE Screenshots:</b> Vision OCR via NVIDIA NIM Vision</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Hybrid Local RAG</h3>
+      <ul>
+        <li><b>Local Vector Store:</b> 512-dim NumPy cosine-similarity engine (<code>&lt;1ms</code>)</li>
+        <li><b>OWASP Knowledge Base:</b> Pre-seeded security &amp; clean-code rules</li>
+        <li><b>RAG Transparency:</b> Shows exact retrieved chunks &amp; scores in UI</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>3-Tier Resilient AI</h3>
+      <ul>
+        <li><b>Tier 1 (Primary):</b> NVIDIA NIM (<code>nemotron-3.5-bolt-e4b</code>)</li>
+        <li><b>Tier 2 (Fallback):</b> Local Ollama (<code>qwen2.5-coder:7b</code>)</li>
+        <li><b>Tier 3 (Always-On):</b> Built-in Static Rule Analyzer</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Context-Aware Q&amp;A &amp; Auth</h3>
+      <ul>
+        <li><b>Interactive Chat:</b> Grounded in current code, issues, and FAISS rules</li>
+        <li><b>Google OAuth2:</b> Spring Security + env-var secret injection</li>
+        <li><b>Dual DB:</b> Embedded H2 (instant) + PostgreSQL (production)</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -140,8 +186,7 @@ Open **`http://localhost:5173`**, sign in, and visit **`/analyze`** to test past
 
 </details>
 
----
-
+<!-- Animated Footer Wave -->
 <div align="center">
-  <sub>Built with Spring Boot, FastAPI, LangChain, and NVIDIA NIM</sub>
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:10b981,50:059669,100:047857&height=110&section=footer" width="100%" />
 </div>
