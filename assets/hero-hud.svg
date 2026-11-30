@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 220" width="100%" height="220">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050b14"/>
+      <stop offset="50%" stop-color="#091521"/>
+      <stop offset="100%" stop-color="#04120e"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="50%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+    <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse">
+      <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#10b981" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="2.5" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background & Grid -->
+  <rect width="900" height="220" rx="14" fill="url(#bgGrad)"/>
+  <rect width="900" height="220" rx="14" fill="url(#grid)"/>
+
+  <!-- HUD Corner Brackets -->
+  <path d="M 20 42 L 20 20 L 48 20" fill="none" stroke="#10b981" stroke-width="2.5" filter="url(#glow)"/>
+  <path d="M 880 42 L 880 20 L 852 20" fill="none" stroke="#06b6d4" stroke-width="2.5" filter="url(#glow)"/>
+  <path d="M 20 178 L 20 200 L 48 200" fill="none" stroke="#06b6d4" stroke-width="2.5" filter="url(#glow)"/>
+  <path d="M 880 178 L 880 200 L 852 200" fill="none" stroke="#10b981" stroke-width="2.5" filter="url(#glow)"/>
+
+  <!-- Top Telemetry Bar -->
+  <circle cx="48" cy="40" r="5" fill="#10b981" filter="url(#glow)">
+    <animate attributeName="opacity" values="1;0.3;1" dur="1.8s" repeatCount="indefinite"/>
+  </circle>
+  <text x="62" y="44" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#34d399" letter-spacing="2">SYSTEM ONLINE // MULTIMODAL RAG ENGINE v2.0</text>
+  <text x="850" y="44" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#38bdf8" letter-spacing="1.5">NVIDIA NIM • OLLAMA • FAISS/NUMPY</text>
+
+  <!-- Main Title -->
+  <text x="450" y="108" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="36" font-weight="800" fill="#f8fafc" letter-spacing="1">
+    AI CODE REVIEWER
+  </text>
+
+  <!-- Subtitle -->
+  <text x="450" y="140" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" fill="#94a3b8" letter-spacing="1">
+    Multi-Agent Bug Detection • Security Auditing • PDF &amp; Screenshot RAG
+  </text>
+
+  <!-- Animated Energy Line -->
+  <rect x="200" y="162" width="500" height="2" rx="1" fill="#1e293b"/>
+  <rect x="200" y="162" width="140" height="2" rx="1" fill="url(#accentGrad)" filter="url(#glow)">
+    <animate attributeName="x" values="200;560;200" dur="3.6s" repeatCount="indefinite"/>
+  </rect>
+
+  <!-- Bottom Tags -->
+  <text x="450" y="192" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#64748b" letter-spacing="2">
+    [ SPRING BOOT 4 ]  •  [ FASTAPI ]  •  [ REACT + TS ]  •  [ H2 / POSTGRESQL ]
+  </text>
+</svg>
