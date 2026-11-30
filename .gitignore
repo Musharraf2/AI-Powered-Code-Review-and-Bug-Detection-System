@@ -1,0 +1,22 @@
+# React
+Frontend/node_modules/
+Frontend/build/
+Frontend/dist/
+
+# Spring Boot
+SpringBackend/target/
+SpringBackend/data/
+
+# Python / RAG
+**/.env
+.env
+**/__pycache__/
+**/.venv/
+
+# IDE
+.idea/
+**/.idea/
+.vscode/
+
+# Logs
+*.log
