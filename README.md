@@ -1,21 +1,39 @@
+<div align="center">
+
 # AI-Powered Code Review & Bug Detection System
 
-An end-to-end, full-stack developer assistant powered by **Multimodal Retrieval-Augmented Generation (RAG)**, **NVIDIA NIM GPU Inference**, and a **3-Tier Resilient AI Pipeline**. Upload raw code, **PDFs**, or **IDE screenshots** to get multi-agent bug detection, security auditing, RAG-grounded explanations, and interactive Q&A.
+**Multimodal RAG • Multi-Agent Static & LLM Analysis • Hybrid Local-Vector + Cloud-GPU Architecture**
+
+[![Java](https://img.shields.io/badge/Java-17%2B-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](https://openjdk.org/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.x-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
+[![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![NVIDIA NIM](https://img.shields.io/badge/NVIDIA%20NIM-Nemotron-76B900?style=for-the-badge&logo=nvidia&logoColor=white)](https://build.nvidia.com/)
+
+[Features](#-key-features) • [Architecture](#-system-architecture) • [API](#-api-overview) • [Project Structure](#-project-structure) • [Quick Start](#-quick-start)
+
+</div>
 
 ---
 
-## Key Engineering Highlights
+## Overview
 
-* **Multimodal Input Pipeline**: Analyze pasted code, source files (`.java`, `.py`, `.js`, `.ts`, etc.), **PDF documents** (`pypdf` page-by-page extraction), and **code screenshots** (NVIDIA NIM Vision OCR).
-* **Hybrid RAG Architecture (Local Vectors + Cloud Reasoning)**:
-  * **Local Vector Store (`vector_store.json`)**: Pure-NumPy 512-dimensional feature-hashing + n-gram cosine-similarity engine—indexes documents in `<1ms` locally with zero external DB or heavy native dependencies.
-  * **Pre-Seeded OWASP & Clean Code Knowledge Base**: Automatically seeds reference rules (`OWASP-A03-SQLi`, `OWASP-A07-Secrets`, `Bug-NullSafety`, `Quality-Resources`, `Quality-Logging`, `OWASP-XSS`) and surfaces the exact retrieved sources + similarity scores in the UI.
-* **3-Tier Fault-Tolerant AI Pipeline**:
-  1. **Primary:** **NVIDIA NIM API** (`nvidia/nemotron-3.5-bolt-e4b`) for high-speed structured JSON code analysis.
-  2. **Fallback 1:** **Local Ollama** (`qwen2.5-coder:7b`) for offline/private inference.
-  3. **Fallback 2:** **Static Rule-Based Analyzer** so the API never fails even if all external LLMs are unreachable.
-* **Context-Aware RAG Q&A**: Ask follow-up questions about the active code/PDF and get answers grounded in the current code, detected issues, and retrieved RAG rules.
-* **Enterprise-Ready Java Gateway**: Spring Boot 4.x with Google OAuth2 authentication, per-user history isolation, and seamless **H2 (zero-setup)** / **PostgreSQL (production)** database switching.
+An end-to-end, full-stack developer assistant that combines **Multimodal Retrieval-Augmented Generation (RAG)** with **multi-agent AI code analysis**. Drop in raw source files, **PDF documents**, or **IDE screenshots** to detect security vulnerabilities, logical bugs, and code quality issues—complete with **line-level highlights**, **one-click code fixes**, **RAG source citations**, and **context-aware follow-up Q&A**.
+
+---
+
+## Key Features
+
+| Feature | What It Does |
+| :--- | :--- |
+| **Multimodal Ingestion** | Accepts pasted code, source files (`.java`, `.py`, `.js`, `.ts`, etc.), **PDFs** (`pypdf`), and **screenshots** (NVIDIA NIM Vision OCR). |
+| **Hybrid Local RAG** | Uses a zero-dependency **512-dim NumPy cosine-similarity vector store** pre-seeded with **OWASP Top-10 & Clean Code** rules, indexing every upload in `<1ms`. |
+| **3-Tier Resilient AI** | **Primary:** NVIDIA NIM (`nemotron-3.5-bolt-e4b`) $\rightarrow$ **Fallback 1:** Local Ollama (`qwen2.5-coder:7b`) $\rightarrow$ **Fallback 2:** Built-in Static Rule Analyzer. |
+| **RAG Transparency** | Displays the exact retrieved rules/snippets and cosine similarity scores alongside every code review. |
+| **Context-Aware Q&A** | Ask follow-up questions (*"How do I fix this?"*) grounded in the **current code**, **detected issues**, and **vector store context**. |
+| **Secure Gateway & DB** | Spring Boot 4 + Google OAuth2 (env-var configured) with per-user history isolation on **H2** (instant local) or **PostgreSQL** (production). |
 
 ---
 
@@ -23,54 +41,58 @@ An end-to-end, full-stack developer assistant powered by **Multimodal Retrieval-
 
 ```mermaid
 flowchart TD
-    UI["React + Vite Frontend (localhost:5173)"] -->|"REST + OAuth2 Cookies"| GW["Spring Boot API Gateway (localhost:8080)"]
-    GW -->|"JPA / Hibernate"| DB[("H2 / PostgreSQL DB")]
-    GW -->|"JSON & Multipart Upload"| PY["FastAPI RAG Engine (localhost:8000)"]
-    PY -->|"Local 512-dim Cosine Search"| VS[("Local NumPy Vector Store + OWASP KB")]
-    PY -->|"Primary Inference & Vision OCR"| NIM["NVIDIA NIM API (nemotron-3.5-bolt-e4b)"]
-    PY -.->|"Fallback 1 (Offline)"| OLL["Local Ollama (qwen2.5-coder:7b)"]
+    UI["React + Vite Frontend<br/>localhost:5173"] -->|"REST + OAuth2 Session"| GW["Spring Boot API Gateway<br/>localhost:8080"]
+    GW -->|"JPA / Hibernate"| DB[("H2 / PostgreSQL")]
+    GW -->|"JSON & Multipart Files"| PY["FastAPI RAG Engine<br/>localhost:8000"]
+    PY -->|"512-dim Cosine Search"| VS[("Local NumPy Vector Store<br/>+ OWASP Knowledge Base")]
+    PY -->|"Primary Inference & Vision OCR"| NIM["NVIDIA NIM Cloud GPU<br/>nemotron-3.5-bolt-e4b"]
+    PY -.->|"Fallback 1 (Offline)"| OLL["Local Ollama<br/>qwen2.5-coder:7b"]
     PY -.->|"Fallback 2 (Always-On)"| STAT["Static Rule Analyzer"]
 ```
 
 ---
 
-## Tech Stack
+## Project Structure
 
-| Layer | Technologies |
-| :--- | :--- |
-| **Frontend** | React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui, Radix UI, Lucide Icons |
-| **API Gateway & Auth** | Java 17+, Spring Boot 4.x, Spring Security (Google OAuth2 Client), Spring Data JPA |
-| **Database** | Embedded H2 (default, zero-config + Web Console) / PostgreSQL (production toggle) |
-| **AI & RAG Engine** | Python 3.13, FastAPI, LangChain Text Splitters, NumPy Vector Store, `pypdf`, NVIDIA NIM, Ollama |
+```text
+AI-Powered Code Review and Bug Detection System/
+├── Frontend/                  # React + TypeScript + Tailwind + shadcn/ui
+│   └── src/app/components/    # CodeAnalysisPage (Dropzone, Diff, RAG Sources, Q&A)
+├── SpringBackend/             # Spring Boot 4.x API Gateway & OAuth2 Security
+│   ├── src/main/java/.../Controller/   # /api/test/{save, upload, query, showcode}
+│   ├── src/main/java/.../Service/      # Multipart forwarding & DB persistence
+│   └── src/main/resources/             # H2 (active) & PostgreSQL (toggleable)
+├── LangChain RAG/             # Python FastAPI AI & RAG Microservice
+│   ├── Spring_Python.py       # Vector store, PDF/Vision extraction, 3-tier LLM
+│   ├── vector_store.json      # Persisted embeddings + OWASP/Clean Code KB
+│   └── .env.example           # Environment template (no secrets committed)
+└── README.md
+```
 
 ---
 
 ## API Overview
 
-| Service | Endpoint | Method | Purpose |
+| Service | Endpoint | Method | Description |
 | :--- | :--- | :--- | :--- |
-| **Spring Boot** | `/api/test/save` | `POST` | Saves pasted code to DB & triggers RAG review |
-| **Spring Boot** | `/api/test/upload` | `POST` | Multipart upload for Code files, PDFs, & Screenshots |
+| **Spring Boot** | `/api/test/save` | `POST` | Saves pasted code to DB and triggers RAG code review |
+| **Spring Boot** | `/api/test/upload` | `POST` | Multipart upload for code files, PDFs, and screenshots |
 | **Spring Boot** | `/api/test/query` | `POST` | Proxies context-aware RAG Q&A to Python |
-| **Spring Boot** | `/api/test/showcode` | `GET` | Fetches user-isolated review history |
-| **FastAPI RAG** | `/api/ingest` | `POST` | Indexes snippet + runs 3-tier RAG code review |
-| **FastAPI RAG** | `/api/ingest-file` | `POST` | Extracts PDF/Image/File text + runs RAG review |
-| **FastAPI RAG** | `/api/query` | `POST` | Similarity search + grounded LLM Q&A |
+| **Spring Boot** | `/api/test/showcode` | `GET` | Returns user-isolated review history for Dashboard |
+| **FastAPI** | `/api/ingest` | `POST` | Indexes code snippet and runs 3-tier RAG review |
+| **FastAPI** | `/api/ingest-file` | `POST` | Extracts PDF/Image/File text and runs RAG review |
+| **FastAPI** | `/api/query` | `POST` | Cosine similarity search + grounded Q&A |
 
 ---
 
-## Quick Start & Setup
+## Quick Start
 
 ### Prerequisites
-* **Java JDK 17+** (for Spring Boot)
-* **Python 3.11 – 3.13** (for FastAPI RAG engine)
-* **Node.js 18+** (for React Vite frontend)
-* **NVIDIA NIM API Key** (for primary inference & screenshot OCR)
+* **Java JDK 17+** • **Python 3.11 – 3.13** • **Node.js 18+** • **NVIDIA NIM API Key**
 * *(Optional)* **Ollama** (`ollama pull qwen2.5-coder:7b`) for offline fallback, **PostgreSQL** for production DB
 
----
-
-### 1. Python AI & RAG Backend (`LangChain RAG/`)
+<details>
+<summary><strong>1. Start the Python AI & RAG Engine (Port 8000)</strong></summary>
 
 ```powershell
 cd "LangChain RAG"
@@ -79,7 +101,7 @@ python -m venv .venv
 pip install fastapi uvicorn pydantic langchain-core langchain-text-splitters langchain-ollama python-dotenv requests numpy pypdf python-multipart
 ```
 
-Create a `.env` file in `LangChain RAG/` (see [`.env.example`](LangChain%20RAG/.env.example)):
+Copy `.env.example` to `.env` and add your NVIDIA NIM key:
 ```env
 NVIDIA_API_KEY=your_nvidia_api_key_here
 NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
@@ -88,26 +110,25 @@ NVIDIA_QUESTION_MODEL=nvidia/nemotron-3.5-bolt-e4b
 NVIDIA_VISION_MODEL=meta/llama-3.2-11b-vision-instruct
 ```
 
-Start the FastAPI server on port `8000`:
+Run the server:
 ```powershell
 python Spring_Python.py
 ```
 
----
+</details>
 
-### 2. Spring Boot Backend (`SpringBackend/`)
+<details>
+<summary><strong>2. Start the Spring Boot Backend (Port 8080)</strong></summary>
 
-1. **Google OAuth2 Credentials** (keep secrets out of `application.properties` via environment variables):
-   * Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in your IntelliJ Run Configuration (or shell environment), with authorized redirect URI:
-     `http://localhost:8080/login/oauth2/code/google`
-2. **Database**:
-   * **H2** is active by default (no external DB needed; H2 Web Console available at `http://localhost:8080/h2-console`).
-   * To switch to **PostgreSQL**, uncomment the PostgreSQL block in `SpringBackend/src/main/resources/application.properties`.
-3. Run **`AI.java`** from IntelliJ (or `.\mvnw.cmd spring-boot:run` with JDK 17) on port `8080`.
+1. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in your **IntelliJ Run Configuration** (or shell environment), with authorized redirect URI:
+   `http://localhost:8080/login/oauth2/code/google`
+2. **Embedded H2** runs automatically with zero setup (`http://localhost:8080/h2-console`). To use **PostgreSQL**, uncomment the PostgreSQL block in `SpringBackend/src/main/resources/application.properties`.
+3. Run **`AI.java`** from IntelliJ (or `.\mvnw.cmd spring-boot:run` with JDK 17).
 
----
+</details>
 
-### 3. Frontend (`Frontend/`)
+<details>
+<summary><strong>3. Start the React Frontend (Port 5173)</strong></summary>
 
 ```powershell
 cd Frontend
@@ -115,4 +136,12 @@ npm install
 npm.cmd run dev
 ```
 
-Open **`http://localhost:5173`** in your browser, sign in, and head to **Code Review** (`/analyze`) to test pasting code, uploading a PDF, or dropping a screenshot!
+Open **`http://localhost:5173`**, sign in, and visit **`/analyze`** to test pasting code, uploading a PDF, or dropping a screenshot!
+
+</details>
+
+---
+
+<div align="center">
+  <sub>Built with Spring Boot, FastAPI, LangChain, and NVIDIA NIM</sub>
+</div>
