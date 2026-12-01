@@ -28,9 +28,21 @@
 
 <br/><br/>
 
-[Overview](#-overview) • [How RAG Works](#-how-the-rag-pipeline-works) • [Architecture](#-system-architecture) • [Project Structure](#-project-structure) • [API Docs](#-api-documentation) • [Setup Guide](#-setup--configuration)
+[Overview](#-overview) • [How RAG Works](#-how-the-rag-pipeline-works) • [Architecture](#-system-architecture) • [Docs](#-project-documentation) • [Quick Start](#-quick-start)
 
 </div>
+
+---
+
+## Project Documentation
+
+Detailed technical documentation is available in the [`docs/`](docs/) directory:
+
+| Document | Contents |
+| :--- | :--- |
+| [**RAG Pipeline Guide**](docs/RAG_PIPELINE.md) | Multimodal extraction (`pypdf` / Vision OCR), `RecursiveCharacterTextSplitter`, 512-dim NumPy embeddings, OWASP KB, and 3-tier fallback |
+| [**System Architecture**](docs/ARCHITECTURE.md) | Component breakdown, request sequences, `TestEntity` database schema, and H2 $\leftrightarrow$ PostgreSQL switching |
+| [**API Reference**](docs/API_REFERENCE.md) | Full request/response JSON schemas for Spring Boot (`8080`) and FastAPI (`8000`) |
 
 ---
 
@@ -162,6 +174,10 @@ AI-Powered Code Review and Bug Detection System/
 │   ├── Spring_Python.py                       # Multimodal extraction, LocalVectorStore, 3-tier LLM
 │   ├── vector_store.json                      # Persisted 512-dim embeddings + OWASP rules
 │   └── .env.example                           # Environment template (no secrets committed)
+├── docs/                                      # Project documentation suite
+│   ├── RAG_PIPELINE.md                        # Deep dive into embeddings, vector store, & 3-tier LLM
+│   ├── ARCHITECTURE.md                        # System flows, DB schema, H2/PostgreSQL guide
+│   └── API_REFERENCE.md                       # Complete REST API request/response reference
 ├── .gitignore                                 # Excludes .env, .venv, node_modules, target, dist
 └── README.md
 ```
