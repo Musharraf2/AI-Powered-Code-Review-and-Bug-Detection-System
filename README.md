@@ -28,7 +28,7 @@
 
 <br/><br/>
 
-[Features](#-key-features) • [Architecture](#-system-architecture) • [API](#-api-overview) • [Project Structure](#-project-structure) • [Quick Start](#-quick-start)
+[Overview](#-overview) • [How RAG Works](#-how-the-rag-pipeline-works) • [Architecture](#-system-architecture) • [Project Structure](#-project-structure) • [API Docs](#-api-documentation) • [Setup Guide](#-setup--configuration)
 
 </div>
 
@@ -37,10 +37,6 @@
 ## Overview
 
 An end-to-end, full-stack developer assistant that combines **Multimodal Retrieval-Augmented Generation (RAG)** with **multi-agent AI code analysis**. Drop in raw source files, **PDF documents**, or **IDE screenshots** to detect security vulnerabilities, logical bugs, and code quality issues—complete with **line-level highlights**, **one-click code fixes**, **RAG source citations**, and **context-aware follow-up Q&A**.
-
----
-
-## Key Features
 
 <table>
   <tr>
@@ -73,13 +69,53 @@ An end-to-end, full-stack developer assistant that combines **Multimodal Retriev
     <td width="50%" valign="top">
       <h3>Context-Aware Q&amp;A &amp; Auth</h3>
       <ul>
-        <li><b>Interactive Chat:</b> Grounded in current code, issues, and FAISS rules</li>
+        <li><b>Interactive Chat:</b> Grounded in current code, issues, and vector store rules</li>
         <li><b>Google OAuth2:</b> Spring Security + env-var secret injection</li>
         <li><b>Dual DB:</b> Embedded H2 (instant) + PostgreSQL (production)</li>
       </ul>
     </td>
   </tr>
 </table>
+
+---
+
+## How the RAG Pipeline Works
+
+Instead of sending raw code to an LLM in isolation, this project implements a **5-stage Hybrid RAG pipeline** (local vector indexing & retrieval + cloud GPU reasoning):
+
+```mermaid
+flowchart LR
+    A["1. Multimodal Input<br/>(Code / PDF / Screenshot)"] --> B["2. Text Extraction<br/>(UTF-8 / pypdf / Vision OCR)"]
+    B --> C["3. Chunking<br/>(RecursiveCharacterTextSplitter<br/>1000 chars, 100 overlap)"]
+    C --> D["4. Local Embedding<br/>(512-dim L2-Normalized<br/>Feature Hashing + 3-grams)"]
+    D --> E[("5. LocalVectorStore<br/>vector_store.json<br/>+ 6 OWASP Rules")]
+    E -->|"Cosine Similarity (Top-K=3)"| F["6. Augmented Prompt<br/>(Retrieved Rules + Line-Numbered Code)"]
+    F --> G["7. 3-Tier LLM<br/>NVIDIA NIM → Ollama → Static"]
+```
+
+### Stage-by-Stage Breakdown
+
+1. **Multimodal Extraction (`Spring_Python.py`)**
+   * **Code Files / Pasted Text:** Decoded directly as UTF-8.
+   * **PDF Documents:** Parsed page-by-page with `pypdf.PdfReader`, tagging each page (`// --- Page N ---`).
+   * **IDE Screenshots (`.png`, `.jpg`, `.webp`):** Base64-encoded and sent to **NVIDIA NIM Vision** (`meta/llama-3.2-11b-vision-instruct`) to extract clean, indented source code.
+2. **Document Chunking (`LangChain`)**
+   * `RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100)` splits documents into `Document` chunks with metadata (`filename`, `source_type`, `provided_id`, `raw_code`).
+3. **Local 512-Dim Embeddings (`embed_text_local`)**
+   * Converts text/code into an **L2-normalized 512-dimensional vector** using MD5 signed feature hashing over **word unigrams**, **word bigrams**, and **3-character subwords** (ideal for matching code identifiers like `PreparedStatement` or `System.out.println`).
+   * Both **indexing** and **querying** use the exact same embedding function so vectors live in the same mathematical space.
+4. **Pre-Seeded OWASP Knowledge Base & Cosine Retrieval (`LocalVectorStore`)**
+   * Persisted to `LangChain RAG/vector_store.json`. On first boot, it seeds 6 reference rules:
+     * `OWASP-A03-SQLi.md` (Parameterized queries vs string concatenation)
+     * `OWASP-A07-Secrets.md` (Environment variables vs hardcoded credentials)
+     * `Bug-NullSafety.md` (Null & bounds checking)
+     * `Quality-Resources.md` (Deterministic resource closing / try-with-resources)
+     * `Quality-Logging.md` (Structured loggers vs `System.out.println` / `print()`)
+     * `OWASP-A03-XSS.md` (Input sanitization & command injection prevention)
+   * Retrieval computes exact **Cosine Similarity** (`mat @ q_vec` in NumPy) to fetch the **top-$k$ (`k=3`)** most relevant rules/chunks and their similarity scores.
+5. **Augmented Generation & Context-Aware Q&A**
+   * **Code Review (`/api/ingest` & `/api/ingest-file`):** Injects retrieved RAG rules + 1-based line-numbered code into the prompt, returning structured JSON (`highlights`, `issues`, `metrics`, `ragSources`, `backend`).
+   * **Follow-up Q&A (`/api/query`):** Combines `Current Code + Detected Issues + Top-K Retrieved RAG Context` so answers directly reference your active code without mixing in unrelated past files.
 
 ---
 
@@ -102,40 +138,74 @@ flowchart TD
 
 ```text
 AI-Powered Code Review and Bug Detection System/
-├── Frontend/                  # React + TypeScript + Tailwind + shadcn/ui
-│   └── src/app/components/    # CodeAnalysisPage (Dropzone, Diff, RAG Sources, Q&A)
-├── SpringBackend/             # Spring Boot 4.x API Gateway & OAuth2 Security
-│   ├── src/main/java/.../Controller/   # /api/test/{save, upload, query, showcode}
-│   ├── src/main/java/.../Service/      # Multipart forwarding & DB persistence
-│   └── src/main/resources/             # H2 (active) & PostgreSQL (toggleable)
-├── LangChain RAG/             # Python FastAPI AI & RAG Microservice
-│   ├── Spring_Python.py       # Vector store, PDF/Vision extraction, 3-tier LLM
-│   ├── vector_store.json      # Persisted embeddings + OWASP/Clean Code KB
-│   └── .env.example           # Environment template (no secrets committed)
+├── Frontend/                                  # React 18 + TypeScript + Vite + Tailwind + shadcn/ui
+│   ├── src/app/components/
+│   │   ├── CodeAnalysisPage.tsx               # Drag-and-drop upload, code viewer, RAG Sources, Q&A chat
+│   │   ├── DashboardPage.tsx                  # User metrics & recent activity
+│   │   ├── HistoryPage.tsx                    # Past code review logs & scores
+│   │   └── LoginPage.tsx                      # Google OAuth2 sign-in screen
+│   └── package.json
+├── SpringBackend/                             # Spring Boot 4.x API Gateway & Security
+│   ├── src/main/java/com/codeReviewer/
+│   │   ├── AI.java                            # Spring Boot entry point
+│   │   ├── DatabaseInitializer.java           # Auto-detects H2 vs PostgreSQL for schema setup
+│   │   ├── Controller/
+│   │   │   ├── AuthController.java            # /api/auth/user session check
+│   │   │   └── TestController.java            # /api/test/{save, upload, query, showcode}
+│   │   ├── Service/TestService.java           # Multipart forwarding to FastAPI & DB persistence
+│   │   ├── Entity/TestEntity.java             # JPA entity storing code & JSON analysisResult
+│   │   ├── Repository/TestRepository.java     # Per-user query (findByUserEmail)
+│   │   └── Security/                          # SecurityConfig & OAuth2SuccessHandler
+│   └── src/main/resources/
+│       └── application.properties             # H2 active + PostgreSQL toggle + OAuth2 env vars
+├── LangChain RAG/                             # Python 3.13 FastAPI AI & RAG Microservice
+│   ├── Spring_Python.py                       # Multimodal extraction, LocalVectorStore, 3-tier LLM
+│   ├── vector_store.json                      # Persisted 512-dim embeddings + OWASP rules
+│   └── .env.example                           # Environment template (no secrets committed)
+├── .gitignore                                 # Excludes .env, .venv, node_modules, target, dist
 └── README.md
 ```
 
 ---
 
-## API Overview
+## API Documentation
 
-| Service | Endpoint | Method | Description |
+### Spring Boot Gateway (`http://localhost:8080`)
+
+| Endpoint | Method | Request | Response |
 | :--- | :--- | :--- | :--- |
-| **Spring Boot** | `/api/test/save` | `POST` | Saves pasted code to DB and triggers RAG code review |
-| **Spring Boot** | `/api/test/upload` | `POST` | Multipart upload for code files, PDFs, and screenshots |
-| **Spring Boot** | `/api/test/query` | `POST` | Proxies context-aware RAG Q&A to Python |
-| **Spring Boot** | `/api/test/showcode` | `GET` | Returns user-isolated review history for Dashboard |
-| **FastAPI** | `/api/ingest` | `POST` | Indexes code snippet and runs 3-tier RAG review |
-| **FastAPI** | `/api/ingest-file` | `POST` | Extracts PDF/Image/File text and runs RAG review |
-| **FastAPI** | `/api/query` | `POST` | Cosine similarity search + grounded Q&A |
+| `/api/auth/user` | `GET` | Session cookie | `{ email, name, picture }` or `401` |
+| `/api/test/showcode` | `GET` | Session cookie | List of `TestEntity` records for user |
+| `/api/test/save` | `POST` | `{ id, code, AdditionalInformation }` | Review JSON (`issues`, `highlights`, `metrics`, `ragSources`) |
+| `/api/test/upload` | `POST` | `multipart/form-data` (`file`) | Extracted code + Review JSON + `ragSources` |
+| `/api/test/query` | `POST` | `{ question, top_k, code, issues }` | `{ answer, backend, matches }` |
+
+### Python FastAPI RAG Engine (`http://localhost:8000`)
+
+| Endpoint | Method | Purpose |
+| :--- | :--- | :--- |
+| `/api/ingest` | `POST` | Indexes pasted code snippet, retrieves top-$k$ RAG context, runs 3-tier review |
+| `/api/ingest-file` | `POST` | Extracts text from Code/PDF/Screenshot, indexes chunks, runs 3-tier review |
+| `/api/query` | `POST` | Cosine similarity search + grounded LLM Q&A over current code & vector store |
 
 ---
 
-## Quick Start
+## Setup & Configuration
 
 ### Prerequisites
 * **Java JDK 17+** • **Python 3.11 – 3.13** • **Node.js 18+** • **NVIDIA NIM API Key**
 * *(Optional)* **Ollama** (`ollama pull qwen2.5-coder:7b`) for offline fallback, **PostgreSQL** for production DB
+
+### Environment Variables
+
+| Component | Variable | Description |
+| :--- | :--- | :--- |
+| **Python (`.env`)** | `NVIDIA_API_KEY` | Primary NVIDIA NIM API key |
+| **Python (`.env`)** | `NVIDIA_FAST_MODEL` | Model for code review (default: `nvidia/nemotron-3.5-bolt-e4b`) |
+| **Python (`.env`)** | `NVIDIA_QUESTION_MODEL` | Model for RAG Q&A (default: `nvidia/nemotron-3.5-bolt-e4b`) |
+| **Python (`.env`)** | `NVIDIA_VISION_MODEL` | Model for screenshot OCR (default: `meta/llama-3.2-11b-vision-instruct`) |
+| **Spring Boot (Env)** | `GOOGLE_CLIENT_ID` | Google OAuth2 Client ID |
+| **Spring Boot (Env)** | `GOOGLE_CLIENT_SECRET` | Google OAuth2 Client Secret |
 
 <details>
 <summary><strong>1. Start the Python AI & RAG Engine (Port 8000)</strong></summary>
@@ -147,16 +217,7 @@ python -m venv .venv
 pip install fastapi uvicorn pydantic langchain-core langchain-text-splitters langchain-ollama python-dotenv requests numpy pypdf python-multipart
 ```
 
-Copy `.env.example` to `.env` and add your NVIDIA NIM key:
-```env
-NVIDIA_API_KEY=your_nvidia_api_key_here
-NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
-NVIDIA_FAST_MODEL=nvidia/nemotron-3.5-bolt-e4b
-NVIDIA_QUESTION_MODEL=nvidia/nemotron-3.5-bolt-e4b
-NVIDIA_VISION_MODEL=meta/llama-3.2-11b-vision-instruct
-```
-
-Run the server:
+Copy `LangChain RAG/.env.example` to `LangChain RAG/.env` and add your `NVIDIA_API_KEY`, then run:
 ```powershell
 python Spring_Python.py
 ```
@@ -168,7 +229,7 @@ python Spring_Python.py
 
 1. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in your **IntelliJ Run Configuration** (or shell environment), with authorized redirect URI:
    `http://localhost:8080/login/oauth2/code/google`
-2. **Embedded H2** runs automatically with zero setup (`http://localhost:8080/h2-console`). To use **PostgreSQL**, uncomment the PostgreSQL block in `SpringBackend/src/main/resources/application.properties`.
+2. **Embedded H2** runs automatically with zero setup (`http://localhost:8080/h2-console`). To switch to **PostgreSQL**, uncomment the PostgreSQL block in `SpringBackend/src/main/resources/application.properties`.
 3. Run **`AI.java`** from IntelliJ (or `.\mvnw.cmd spring-boot:run` with JDK 17).
 
 </details>
